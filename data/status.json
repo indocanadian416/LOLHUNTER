@@ -2,69 +2,69 @@
  "sources": {
   "LOLBAS": {
    "count": 251,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/lolbas.json"
   },
   "GTFOBins": {
    "count": 478,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/gtfobins.json"
   },
   "LOOBins": {
    "count": 82,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/loobins.json"
   },
   "LOLDrivers": {
    "count": 720,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/loldrivers.json"
   },
   "LOLRMM": {
    "count": 358,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/lolrmm.json"
   },
   "LOLESXi": {
    "count": 20,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/lolesxi.json"
   },
   "LOFLCAB": {
    "count": 394,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/loflcab.json"
   },
   "LOTP": {
    "count": 67,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/lotp.json"
   },
   "LOLCerts": {
    "count": 7,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/lolcerts.json"
   },
   "LOTS (curated)": {
    "count": 19,
-   "refreshed": "2026-12-22T01:42:02Z",
+   "refreshed": "2026-12-22T01:47:36Z",
    "error": "",
    "file": "detail/lots.json"
   }
  },
  "attack": {
-  "refreshed": "2026-12-22T01:42:02Z",
+  "refreshed": "2026-12-22T01:47:36Z",
   "error": ""
  },
- "generated": "2026-12-22T01:42:02Z",
+ "generated": "2026-12-22T01:47:36Z",
  "total": 2396
 }
