@@ -21,11 +21,12 @@ their contributors. Fixes and new entries should go upstream to the original pro
 
 Changes made to imported data: fields are mapped to one schema, Markdown/HTML is reduced to
 plain text, URLs/IPs/domains in examples are defanged, LOLDrivers samples are limited to 60
-per driver, and hunting queries marked "generated, untested" are produced by LOLHUNTER from
+per driver, reference links are kept only for an allow-list of project, vendor-documentation and
+detection-rule sites (no personal repositories, exploit code or file downloads), and hunting queries marked "generated, untested" are produced by LOLHUNTER from
 the source fields. Apache-2.0 sources are provided "AS IS", without warranties or conditions.
 
 Linked but not imported (no license that permits redistribution, or offline):
-LOLC2 (https://lolc2.github.io/), LOLAD (https://lolad-project.github.io/),
+LOLC2 (not linked: it catalogs command-and-control frameworks), LOLAD (https://lolad-project.github.io/),
 LOTS Project (lots-project.com, offline; archived copy on the Internet Archive).
 The 19 LOTS entries in `data/curated_lots.json` were written for LOLHUNTER.
 

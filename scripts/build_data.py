@@ -172,6 +172,39 @@ def process_queries(names, platform, fp):
     return {"kql": q(kql, fp), "cql": q(cql, fp)}
 
 
+
+# ---------------------------------------------------------------- link safety
+# Only these destinations are ever shown as links. Anything else (personal repos,
+# exploit PoCs, vendor download sites, file downloads) is dropped from the data.
+SAFE_HOSTS = {
+    "lolbas-project.github.io", "gtfobins.org", "www.loobins.io", "www.loldrivers.io", "lolrmm.io",
+    "lolesxi-project.github.io", "lofl-project.github.io", "boostsecurityio.github.io", "web.archive.org",
+    "attack.mitre.org", "learn.microsoft.com", "docs.microsoft.com", "nvd.nist.gov", "www.cve.org", "www.elastic.co",
+}
+SAFE_GITHUB_ORGS = {
+    "sigmahq", "elastic", "splunk", "magicsword-io", "reverseclabs", "lolbas-project", "gtfobins", "infosecb",
+    "lolesxi-project", "lofl-project", "boostsecurityio", "mitre-attack", "neo23x0", "redcanaryco", "microsoft", "azure",
+}
+BLOCK_PATH = re.compile(r"/(raw|releases/download|archive)/|\.(exe|zip|sys|dll|msi|7z|rar|ps1|bat|vbs|hta|js|jar|iso|img|dmg|pkg|apk|bin|gz|cab|scr|lnk|docm|xlsm)(?:[?#]|$)", re.I)
+
+
+def safe_link(u):
+    from urllib.parse import urlparse
+    try:
+        p = urlparse(u or "")
+    except ValueError:
+        return False
+    host = (p.hostname or "").lower()
+    if p.scheme != "https" or not host or BLOCK_PATH.search(p.path):
+        return False
+    if host == "web.archive.org":
+        return p.path.rstrip("/").endswith("lots-project.com")
+    if host == "github.com":
+        parts = [x for x in p.path.split("/") if x]
+        return bool(parts) and parts[0].lower() in SAFE_GITHUB_ORGS
+    return host in SAFE_HOSTS
+
+
 # ---------------------------------------------------------------- record builder
 def rec(src, name, platform, category, description, mitre, abuse, url, updated="",
         detections=None, notes="", queries=None, extra=None, rid=None):
@@ -186,12 +219,15 @@ def rec(src, name, platform, category, description, mitre, abuse, url, updated="
         "abuse": [{"command": defang(a.get("command", "")), "description": defang(a.get("description", "")),
                    "context": a.get("context", "")} for a in abuse if a.get("command") or a.get("description")],
         "detection_notes": notes,
-        "detections": detections or [],
+        "detections": [d for d in (detections or []) if safe_link(d.get("url"))],
         "queries": queries or {},
         "url": url,
         "updated": updated,
     }
+    if not safe_link(url):
+        raise ValueError(f"official URL not on the allow-list: {url}")
     if extra:
+        extra = {k: v for k, v in extra.items() if k not in ("resources", "website")}  # never link out to these
         r["extra"] = extra
     return r
 
@@ -341,7 +377,7 @@ def src_loldrivers():
             queries=queries,
             extra={"verified": s(e.get("Verified")), "tags": tags,
                    "samples": [{k: s(x.get(k)) for k in ("Filename", "OriginalFilename", "Company", "Product", "SHA256", "SHA1", "MD5") if x.get(k)} for x in samples[:60]],
-                   "sample_count": len(samples), "resources": [s(r) for r in listify(e.get("Resources"))][:12]},
+                   "sample_count": len(samples)},
             rid=f"loldrivers:{s(e.get('Id'))}",
         ))
     return out

@@ -56,17 +56,21 @@
         <h1 class="text-4xl sm:text-5xl md:text-6xl font-black mb-6 tracking-tight">The <span class="text-zinc-500 italic font-serif">Living off the Land</span> Matrix</h1>
         <p class="text-zinc-400 max-w-3xl mx-auto mb-10 text-base sm:text-lg">Windows, Linux and macOS binaries, vulnerable drivers, remote-access tools, ESXi commands, admin cmdlets, CI/CD tools and abused certificates from the community's Living-off-the-Land projects, in one place, mapped to MITRE ATT&amp;CK, with Defender and CrowdStrike starter queries to find the first hits.</p>
 
-        <div class="max-w-4xl mx-auto relative group" role="search">
+        <form id="searchForm" class="max-w-4xl mx-auto relative group" role="search" autocomplete="off">
             <div class="absolute -inset-1 bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
-            <label class="relative flex items-center bg-[#0f0f13] border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl">
-                <span class="sr-only">Search all entries</span>
+            <div class="relative flex items-center bg-[#0f0f13] border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl">
+                <label for="searchInput" class="sr-only">Search all entries</label>
                 <i class="fas fa-search text-zinc-500 pl-5 sm:pl-6 text-xl" aria-hidden="true"></i>
-                <input type="search" id="searchInput" autocomplete="off" spellcheck="false"
+                <input type="search" id="searchInput" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search"
                        placeholder="Search binaries, drivers, tools, T-IDs, commands or a driver hash…"
-                       class="w-full bg-transparent border-none py-5 pl-4 pr-4 focus:outline-none focus:ring-0 text-white placeholder-zinc-600 text-base sm:text-lg">
-                <span class="pr-4 hidden sm:block"><kbd class="text-xs text-zinc-500 font-mono border border-zinc-700 rounded px-2 py-1 bg-zinc-900">CTRL+K</kbd></span>
-            </label>
-        </div>
+                       class="w-full min-w-0 bg-transparent border-none py-5 pl-4 pr-3 focus:outline-none focus:ring-0 text-white placeholder-zinc-600 text-base sm:text-lg">
+                <span class="pr-3 hidden md:block"><kbd class="text-xs text-zinc-500 font-mono border border-zinc-700 rounded px-2 py-1 bg-zinc-900">CTRL+K</kbd></span>
+                <button type="submit" id="searchBtn" class="m-2 flex-none min-h-[44px] px-4 sm:px-6 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-bold hover:brightness-110 transition" aria-label="Search">
+                    <i class="fas fa-arrow-right sm:hidden" aria-hidden="true"></i><span class="hidden sm:inline">Search</span>
+                </button>
+            </div>
+        </form>
+        <p id="searchHint" class="text-sm text-zinc-400 mt-3 min-h-[1.5rem]" aria-live="polite"></p>
         <p class="text-xs text-zinc-500 mt-3">Try <button class="underline decoration-dotted hover:text-zinc-300" data-try="certutil">certutil</button>, <button class="underline decoration-dotted hover:text-zinc-300" data-try="T1218">T1218</button>, <button class="underline decoration-dotted hover:text-zinc-300" data-try="anydesk">anydesk</button>, <button class="underline decoration-dotted hover:text-zinc-300" data-try="esxcli">esxcli</button> or paste a driver SHA256.</p>
     </header>
 
@@ -129,12 +133,7 @@
             </div>
 
             <h3 class="text-lg font-bold mt-10 mb-3">Also worth bookmarking (linked, not imported)</h3>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <a class="glass rounded-2xl p-5 card-hover block" href="https://lolc2.github.io/" target="_blank" rel="noopener">
-                    <div class="flex items-center justify-between mb-2"><span class="font-bold text-white"><i class="fas fa-tower-broadcast text-rose-400 mr-2" aria-hidden="true"></i>LOLC2</span><i class="fas fa-arrow-up-right-from-square text-zinc-500 text-xs" aria-hidden="true"></i></div>
-                    <p class="text-sm text-zinc-400">C2 frameworks that hide in legitimate services such as Telegram, Slack and cloud storage.</p>
-                    <p class="text-xs text-zinc-500 mt-3">Not imported: the repository has no license, so its data can't be republished.</p>
-                </a>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <a class="glass rounded-2xl p-5 card-hover block" href="https://lolad-project.github.io/" target="_blank" rel="noopener">
                     <div class="flex items-center justify-between mb-2"><span class="font-bold text-white"><i class="fas fa-sitemap text-sky-400 mr-2" aria-hidden="true"></i>LOLAD</span><i class="fas fa-arrow-up-right-from-square text-zinc-500 text-xs" aria-hidden="true"></i></div>
                     <p class="text-sm text-zinc-400">Active Directory techniques and commands using built-in tooling.</p>

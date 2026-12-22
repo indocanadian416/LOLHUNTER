@@ -8,7 +8,19 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "");
+  // Links built from imported data are shown only for these destinations (mirrors scripts/build_data.py).
+  const SAFE_HOSTS = new Set(["lolbas-project.github.io", "gtfobins.org", "www.loobins.io", "www.loldrivers.io", "lolrmm.io", "lolesxi-project.github.io",
+    "lofl-project.github.io", "boostsecurityio.github.io", "attack.mitre.org", "learn.microsoft.com", "docs.microsoft.com", "nvd.nist.gov", "www.cve.org", "www.elastic.co"]);
+  const SAFE_ORGS = new Set(["sigmahq", "elastic", "splunk", "magicsword-io", "reverseclabs", "lolbas-project", "gtfobins", "infosecb", "lolesxi-project",
+    "lofl-project", "boostsecurityio", "mitre-attack", "neo23x0", "redcanaryco", "microsoft", "azure"]);
+  const safeUrl = (u) => {
+    let p; try { p = new URL(u); } catch { return ""; }
+    if (p.protocol !== "https:" || /\/(raw|releases\/download|archive)\/|\.(exe|zip|sys|dll|msi|7z|rar|ps1|bat|vbs|hta|js|jar|iso|img|dmg|pkg|apk|bin|gz|cab|scr|lnk)$/i.test(p.pathname)) return "";
+    const h = p.hostname.toLowerCase();
+    if (h === "web.archive.org") return /lots-project\.com\/?$/.test(p.pathname) ? u : "";
+    if (h === "github.com") return SAFE_ORGS.has((p.pathname.split("/")[1] || "").toLowerCase()) ? u : "";
+    return SAFE_HOSTS.has(h) ? u : "";
+  };
 
   // Source styling + credits (license verified against each repository)
   const SRC = {
@@ -166,8 +178,17 @@
         <p class="text-zinc-200 font-semibold">${state.hashHits ? "No LOLDrivers sample has this hash." : "Nothing matches these filters."}</p>
         <p class="text-sm mt-1">Try a binary name (rundll32), a technique (T1105), a tool (AnyDesk) or remove a filter.</p>
         <button class="mt-4 px-4 py-2 rounded-full glass text-sm font-semibold" data-reset>Clear search and filters</button></div>`;
+    const hint = $("#searchHint");
+    if (state.q.trim()) {
+      hint.innerHTML = n ? `<b class="text-white">${n.toLocaleString()}</b> ${state.hashHits ? "driver" + (n === 1 ? "" : "s") : "match" + (n === 1 ? "" : "es")} · <button type="button" data-go class="text-cyan-300 underline underline-offset-2">show results <i class="fas fa-arrow-down text-xs" aria-hidden="true"></i></button>`
+        : `No matches for <b class="text-white">${esc(state.q.trim())}</b>. Try a shorter word, a technique ID or a tool name.`;
+    } else hint.textContent = "";
     $("#moreBtn").hidden = state.shown >= n;
     $("#moreBtn").textContent = `Show more (${(n - Math.min(n, state.shown)).toLocaleString()} left)`;
+  }
+
+  function goResults() {
+    $("#library").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }
 
   /* ---------------------------------------------------------------- URL */
@@ -212,6 +233,16 @@
   function bind() {
     let t;
     $("#searchInput").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { state.q = e.target.value; state.shown = PAGE; apply(); }, 140); });
+    // Search button / Enter: run the search now and jump to the results
+    $("#searchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearTimeout(t);
+      state.q = $("#searchInput").value; state.shown = PAGE;
+      await apply();
+      $("#searchInput").blur();
+      goResults();
+    });
+    $("#searchHint").addEventListener("click", (e) => { if (e.target.closest("[data-go]")) goResults(); });
     const sel = (id, key) => $(id).addEventListener("change", (e) => { state[key] = e.target.value; state.shown = PAGE; apply(); });
     sel("#fPlatform", "plat"); sel("#fTactic", "tac"); sel("#fCategory", "cat"); sel("#fSort", "sort");
     $("#fQueries").addEventListener("change", (e) => { state.onlyQ = e.target.checked; state.shown = PAGE; apply(); });
@@ -236,7 +267,7 @@
       if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); openEntry(a.dataset.entry, a); return; }
       if (e.target.closest("[data-reset]")) reset();
       const tr = e.target.closest("[data-try]");
-      if (tr) { state.q = tr.dataset.try; $("#searchInput").value = state.q; state.shown = PAGE; apply(); $("#library").scrollIntoView(); }
+      if (tr) { state.q = tr.dataset.try; $("#searchInput").value = state.q; state.shown = PAGE; apply().then(goResults); }
     });
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#searchInput").focus(); $("#searchInput").select(); }
@@ -274,7 +305,7 @@
       currentRec = d;
       renderDetail(d);
     } catch (e) {
-      $("#tabPanel").innerHTML = `<p class="text-zinc-400">Details could not be loaded. <a class="underline" href="${esc(safeUrl(r.u))}">Open the source page</a>.</p>`;
+      $("#tabPanel").innerHTML = `<p class="text-zinc-400">Details could not be loaded. <a class="underline" href="${esc(SRC[r.s]?.site || "")}" target="_blank" rel="noopener">Open the ${esc(r.s)} site</a>.</p>`;
     }
   }
 
