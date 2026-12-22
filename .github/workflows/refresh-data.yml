@@ -1,0 +1,45 @@
+name: Refresh LOL data
+
+# Weekly refresh of every source. A source that fails keeps its last good
+# data (see data/status.json for the logged error); the rest still update.
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.2
+      - name: Build data
+        run: python scripts/build_data.py
+      - name: Report source errors
+        run: |
+          python - <<'PY'
+          import json
+          st = json.load(open("data/status.json"))
+          for name, s in st["sources"].items():
+              if s.get("error"):
+                  print(f"::warning title={name} refresh failed::{s['error']} (last good data kept)")
+          PY
+      - name: Commit changes
+        run: |
+          if git diff --quiet -- data; then echo "No data changes"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -m "Weekly data refresh $(date -u +%Y-%m-%d)"
+          git push

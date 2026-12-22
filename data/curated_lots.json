@@ -1,0 +1,225 @@
+[
+ {
+  "name": "GitHub",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: raw.githubusercontent.com, gist.githubusercontent.com. Used extensively by threat actors to host first and second stage payloads to bypass domain reputation filters.",
+  "function": [
+   "Staging",
+   "C2"
+  ],
+  "payload": "#event_simpleName=DnsRequest DomainName=/(?:raw\\.githubusercontent\\.com|gist\\.githubusercontent\\.com)/i\n| join(query={#event_simpleName=ProcessRollup2 ImageFileName=/(?:powershell|cmd|curl|wget)\\.exe/i}, field=[ContextProcessId], key=[TargetProcessId])\n| table([@timestamp, ComputerName, DomainName, ImageFileName, CommandLine])",
+  "url": "https://lots-project.com/projects/github/"
+ },
+ {
+  "name": "Pastebin",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: pastebin.com. Attackers paste raw base64 encoded payloads or PowerShell scripts here, pulling them down dynamically during execution.",
+  "function": [
+   "Staging",
+   "Dead Drop Resolver"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/(?:powershell|certutil)\\.exe/i\n| CommandLine=/(?i)pastebin\\.com\\/raw\\//\n| table([@timestamp, ComputerName, CommandLine])",
+  "url": "https://lots-project.com/projects/pastebin/"
+ },
+ {
+  "name": "Discord",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: cdn.discordapp.com, discord.com/api/webhooks. Attackers use Discord CDN to host malware, and Discord Webhooks to actively exfiltrate stolen credentials and data.",
+  "function": [
+   "Exfiltration",
+   "Staging",
+   "C2"
+  ],
+  "payload": "#event_simpleName=NetworkConnectIP4 \n| RemoteAddressIP4=/discord/i \n| join(query={#event_simpleName=ProcessRollup2 ImageFileName!=/discord\\.exe/i}, field=[ContextProcessId], key=[TargetProcessId])",
+  "url": "https://lots-project.com/projects/discord/"
+ },
+ {
+  "name": "Slack",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: api.slack.com, hooks.slack.com, files.slack.com. Used by APTs to establish Command & Control channels via Slack APIs, blending in with corporate traffic.",
+  "function": [
+   "C2",
+   "Exfiltration"
+  ],
+  "payload": "#event_simpleName=DnsRequest DomainName=/(?:api\\.slack\\.com|hooks\\.slack\\.com|files\\.slack\\.com)/i\n| join(query={#event_simpleName=ProcessRollup2 ImageFileName!=/slack\\.exe/i}, field=[ContextProcessId], key=[TargetProcessId])",
+  "url": "https://lots-project.com/projects/slack/"
+ },
+ {
+  "name": "Telegram",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: api.telegram.org. The Telegram Bot API is heavily abused by InfoStealers (like RedLine or Raccoon) to exfiltrate stolen logs and passwords.",
+  "function": [
+   "Exfiltration",
+   "C2"
+  ],
+  "payload": "#event_simpleName=DnsRequest DomainName=/api\\.telegram\\.org/i\n| join(query={#event_simpleName=ProcessRollup2 ImageFileName!=/telegram\\.exe/i}, field=[ContextProcessId], key=[TargetProcessId])",
+  "url": "https://lots-project.com/projects/telegram/"
+ },
+ {
+  "name": "Dropbox",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: dl.dropboxusercontent.com, api.dropboxapi.com. Abused to host executable payloads and quietly exfiltrate sensitive network data.",
+  "function": [
+   "Staging",
+   "Exfiltration"
+  ],
+  "payload": "#event_simpleName=DnsRequest DomainName=/(?:dl\\.dropboxusercontent\\.com|api\\.dropboxapi\\.com)/i\n| join(query={#event_simpleName=ProcessRollup2 ImageFileName=/(?:powershell|curl|wget|rclone)\\.exe/i}, field=[ContextProcessId], key=[TargetProcessId])",
+  "url": "https://lots-project.com/projects/dropbox/"
+ },
+ {
+  "name": "Google Drive & Docs",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: drive.google.com, docs.google.com, sheets.google.com, script.google.com. Used for large scale data exfiltration and C2 beaconing.",
+  "function": [
+   "Exfiltration",
+   "C2"
+  ],
+  "payload": "#event_simpleName=DnsRequest DomainName=/(?:drive|docs|sheets|script)\\.google\\.com/i\n| join(query={#event_simpleName=ProcessRollup2 ImageFileName=/(?:powershell|cmd|rclone)\\.exe/i}, field=[ContextProcessId], key=[TargetProcessId])",
+  "url": "https://lots-project.com/projects/google_drive/"
+ },
+ {
+  "name": "Microsoft OneDrive",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: onedrive.live.com, api.onedrive.com, graph.microsoft.com. Used for large scale data exfiltration and payload staging.",
+  "function": [
+   "Exfiltration",
+   "Staging"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/(?:rclone|powershell)\\.exe/i\n| CommandLine=/(?i)(?:onedrive\\.live\\.com|graph\\.microsoft\\.com)/",
+  "url": "https://lots-project.com/projects/onedrive/"
+ },
+ {
+  "name": "AWS S3",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: s3.amazonaws.com. Legitimate AWS CLI tools are frequently weaponized by ransomware operators to sync massive amounts of data out to public buckets.",
+  "function": [
+   "Exfiltration"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/aws\\.exe/i\n| CommandLine=/(?:s3 sync|s3 cp).*s3:\\/\\//i",
+  "url": "https://lots-project.com/projects/s3/"
+ },
+ {
+  "name": "Notion",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: api.notion.com. Abused for Command and Control. Attackers read task pages for commands and write command outputs back via API.",
+  "function": [
+   "C2",
+   "Dead Drop Resolver"
+  ],
+  "payload": "#event_simpleName=DnsRequest DomainName=/api\\.notion\\.com/i\n| join(query={#event_simpleName=ProcessRollup2 ImageFileName=/(?:powershell|cmd|python|bash)\\.(?:exe|)/i}, field=[ContextProcessId], key=[TargetProcessId])",
+  "url": "https://lots-project.com/projects/notion/"
+ },
+ {
+  "name": "Trello",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: api.trello.com. Exploited for C2 communication via legitimate API requests. Malware treats Trello boards as command queues.",
+  "function": [
+   "C2"
+  ],
+  "payload": "#event_simpleName=DnsRequest DomainName=/api\\.trello\\.com/i\n| join(query={#event_simpleName=ProcessRollup2 ImageFileName!=/browser\\.exe/i}, field=[ContextProcessId], key=[TargetProcessId])",
+  "url": "https://lots-project.com/projects/trello/"
+ },
+ {
+  "name": "Ngrok",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: ngrok.com, ngrok.io, ngrok-free.app. Deployed by attackers inside compromised networks to punch holes through firewalls for reverse shells or RDP.",
+  "function": [
+   "Tunneling",
+   "Lateral Movement"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/ngrok\\.exe/i\n| CommandLine=/(?:tcp|http|authtoken)/i\n| table([@timestamp, ComputerName, CommandLine])",
+  "url": "https://lots-project.com/projects/ngrok/"
+ },
+ {
+  "name": "Webhook.site",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: webhook.site. Used for simple data exfiltration, capturing output from reverse shells, or testing C2 callbacks.",
+  "function": [
+   "Exfiltration",
+   "C2"
+  ],
+  "payload": "#event_simpleName=DnsRequest DomainName=/webhook\\.site/i\n| join(query={#event_simpleName=ProcessRollup2 ImageFileName=/(?:curl|wget|powershell)\\.exe/i}, field=[ContextProcessId], key=[TargetProcessId])",
+  "url": "https://lots-project.com/projects/webhook/"
+ },
+ {
+  "name": "Transfer.sh",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: transfer.sh. Command-line file sharing service used for rapid and simple data exfiltration from Linux and Windows hosts.",
+  "function": [
+   "Exfiltration"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/(?:curl|wget)\\.exe/i\n| CommandLine=/(?i)transfer\\.sh/",
+  "url": "https://lots-project.com/projects/transfer_sh/"
+ },
+ {
+  "name": "File.io",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: file.io. Ephemeral file sharing service. Files are deleted after one download, making it an excellent anti-forensics exfiltration tool.",
+  "function": [
+   "Exfiltration"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/(?:curl|powershell)\\.exe/i\n| CommandLine=/(?i)file\\.io/",
+  "url": "https://lots-project.com/projects/file_io/"
+ },
+ {
+  "name": "Mega.nz",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: mega.nz, mega.co.nz. Ransomware affiliates heavily use MEGAsync or MegaCmd to quietly upload stolen files before encryption.",
+  "function": [
+   "Exfiltration"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/(?:mega-cmd|megacli|powershell)\\.exe/i\n| CommandLine=/(?i)mega\\.nz/",
+  "url": "https://lots-project.com/projects/mega/"
+ },
+ {
+  "name": "Rentry.co",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: rentry.co. Markdown pastebin. Used by attackers to host malicious scripts and second-stage payloads securely.",
+  "function": [
+   "Staging",
+   "Dead Drop Resolver"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/(?:powershell|certutil)\\.exe/i\n| CommandLine=/(?i)rentry\\.co\\//",
+  "url": "https://lots-project.com/projects/rentry/"
+ },
+ {
+  "name": "Paste.ee",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: paste.ee, api.paste.ee. Text hosting alternative to Pastebin, frequently used for retrieving obfuscated payloads.",
+  "function": [
+   "Staging",
+   "C2"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/(?:powershell|certutil)\\.exe/i\n| CommandLine=/(?i)paste\\.ee\\/r\\//",
+  "url": "https://lots-project.com/projects/paste_ee/"
+ },
+ {
+  "name": "ControlC",
+  "os": "Cloud",
+  "category": "LOTS",
+  "desc": "Domains: controlc.com. Text hosting used by various threat actors for storing and retrieving encoded malicious scripts.",
+  "function": [
+   "Staging"
+  ],
+  "payload": "#event_simpleName=ProcessRollup2 ImageFileName=/(?:powershell|certutil)\\.exe/i\n| CommandLine=/(?i)controlc\\.com\\//",
+  "url": "https://lots-project.com/projects/controlc/"
+ }
+]
