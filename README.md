@@ -9,7 +9,8 @@ abused code-signing certificates (LOLCerts) and curated trusted-site (LOTS) entr
 
 - Filter by source, platform, ATT&CK tactic and category; search across every field; paste a driver hash to look it up.
 - Each entry shows the source's abuse examples (defanged), ATT&CK mapping, source-provided detections, and
-  Microsoft Defender (KQL) / CrowdStrike (CQL) queries labelled **source-provided** or **generated, untested**.
+  short Microsoft Defender (KQL) / CrowdStrike (CQL) starter queries to find first hits, labelled **generated, untested**.
+  Full hunts live in [CyberDetect](https://indocanadian416.github.io/CyberDetect/) and [THQV](https://indocanadian416.github.io/THQV/).
 - Shareable links for searches and entries; export filtered results to CSV or JSON.
 
 A listed binary, driver or tool is not malicious by itself: context decides.

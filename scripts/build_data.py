@@ -156,25 +156,19 @@ def q(text, fp, label=GEN, note=""):
 
 
 def process_queries(names, platform, fp):
-    """Process-execution hunt for one or more image names."""
+    """Starter query: where has this binary run? Full hunts live in CyberDetect / THQV."""
     names = sorted({n for n in names if n})
     if not names:
         return {}
     plat = {"Windows": "Win", "Linux": "Lin", "macOS": "Mac"}[platform]
-    if platform == "Windows":
-        kql_where = f'| where FileName in~ ({kql_list(names)}) or ProcessVersionInfoOriginalFileName in~ ({kql_list(names)})'
-        cql_name = "FileName=/^(" + "|".join(rx(n) for n in names) + ")$/i"
-    else:
-        kql_where = f"| where FileName in ({kql_list(names)})"
-        cql_name = "FileName=/^(" + "|".join(rx(n) for n in names) + ")$/"
-    kql = ("// Executions of this binary; baseline by parent and command line, then filter\n"
-           "DeviceProcessEvents\n| where Timestamp > ago(7d)\n" + kql_where + "\n"
-           "| summarize Count=count(), Devices=dcount(DeviceName), FirstSeen=min(Timestamp), LastSeen=max(Timestamp)\n"
-           "    by FileName, InitiatingProcessFileName, ProcessCommandLine\n| order by Devices asc")
-    cql = ("// Executions of this binary; baseline by parent and command line, then filter\n"
-           f"#event_simpleName=ProcessRollup2 event_platform={plat}\n| {cql_name}\n"
-           "| groupBy([FileName, ParentBaseFileName, CommandLine], function=[count(), count(aid, distinct=true, as=Hosts)])\n"
-           "| sort(Hosts, order=asc)")
+    flag = "i" if platform == "Windows" else ""
+    op = "in~" if platform == "Windows" else "in"
+    kql = ("DeviceProcessEvents\n| where Timestamp > ago(7d)\n"
+           f"| where FileName {op} ({kql_list(names)})\n"
+           "| project Timestamp, DeviceName, AccountName, ProcessCommandLine, InitiatingProcessFileName")
+    cql = (f"#event_simpleName=ProcessRollup2 event_platform={plat}\n"
+           "| FileName=/^(" + "|".join(rx(n) for n in names) + f")$/{flag}\n"
+           "| table([@timestamp, ComputerName, UserName, CommandLine, ParentBaseFileName])")
     return {"kql": q(kql, fp), "cql": q(cql, fp)}
 
 
@@ -324,12 +318,12 @@ def src_loldrivers():
         if sha256 or sha1:
             fp = ("Exact hash matches against this list are high-fidelity. A vulnerable (not malicious) driver can still be "
                   "installed by legitimate vendor software: confirm who loaded it and why.")
-            kq = ("// Driver loads matching this LOLDrivers entry's known sample hashes\n"
+            kq = ("DeviceEvents\n| where Timestamp > ago(30d) and ActionType == \"DriverLoad\"\n"
+                  f"| where SHA256 in~ ({kql_list(sha256[:400])})" if sha256 else
                   "DeviceEvents\n| where Timestamp > ago(30d) and ActionType == \"DriverLoad\"\n"
-                  f"| where SHA256 in~ ({kql_list(sha256[:400])})" + (f"\n    or SHA1 in~ ({kql_list(sha1[:400])})" if sha1 else "") +
-                  "\n| project Timestamp, DeviceName, FileName, FolderPath, SHA256, InitiatingProcessFileName")
-            cq = ("// Driver loads matching this LOLDrivers entry's known sample hashes\n"
-                  "#event_simpleName=DriverLoad\n"
+                  f"| where SHA1 in~ ({kql_list(sha1[:400])})")
+            kq += "\n| project Timestamp, DeviceName, FileName, FolderPath, SHA256"
+            cq = ("#event_simpleName=DriverLoad\n"
                   f"| in(field=\"SHA256HashData\", values=[{', '.join(json.dumps(h) for h in sha256[:400])}], ignoreCase=true)\n"
                   "| table([@timestamp, ComputerName, ImageFileName, SHA256HashData])") if sha256 else ""
             queries["kql"] = q(kq, fp, note=f"{len(sha256)} SHA256 hashes from the source" + (" (first 400 used)" if len(sha256) > 400 else ""))
@@ -370,23 +364,25 @@ def src_lolrmm():
         clean = sorted({x.lstrip("*.").strip() for x in doms if x.lstrip("*.").strip() and "*" not in x.lstrip("*.")})
         fp = (f"Sanctioned use of {name} in your environment will match. Keep an allow-list of approved RMM tools "
               "and hunt for unapproved tools, new installs and unusual hosts.")
-        kq, cq = [], []
-        if exe:
-            kq.append("// Processes of this RMM tool\nDeviceProcessEvents\n| where Timestamp > ago(30d)\n"
-                      f"| where FileName in~ ({kql_list(exe)}) or ProcessVersionInfoOriginalFileName in~ ({kql_list(exe)})\n"
-                      "| summarize Devices=dcount(DeviceName), FirstSeen=min(Timestamp), LastSeen=max(Timestamp) by FileName, FolderPath, AccountName")
-            cq.append("// Processes of this RMM tool\n#event_simpleName=ProcessRollup2 event_platform=Win\n"
-                      f"| FileName=/^({'|'.join(rx(x) for x in exe)})$/i\n| groupBy([FileName, ImageFileName, UserName], function=count(aid, distinct=true, as=Hosts))")
-        if clean:
-            kq.append("// Network connections to this RMM tool's domains (from LOLRMM)\nDeviceNetworkEvents\n| where Timestamp > ago(30d)\n"
-                      f"| where RemoteUrl has_any ({kql_list(clean[:150])})\n"
-                      "| summarize Devices=dcount(DeviceName), Urls=make_set(RemoteUrl, 20) by InitiatingProcessFileName")
-            cq.append("// DNS requests for this RMM tool's domains (from LOLRMM)\n#event_simpleName=DnsRequest\n"
-                      f"| DomainName=/({'|'.join(re.escape(x) for x in clean[:150])})$/i\n"
-                      "| groupBy([DomainName], function=count(aid, distinct=true, as=Hosts))")
         queries = {}
-        if kq:
-            queries = {"kql": q("\n\n".join(kq), fp), "cql": q("\n\n".join(cq), fp)}
+        if exe:
+            queries = {
+                "kql": q("DeviceProcessEvents\n| where Timestamp > ago(30d)\n"
+                         f"| where FileName in~ ({kql_list(exe)})\n"
+                         "| project Timestamp, DeviceName, AccountName, FileName, FolderPath", fp),
+                "cql": q("#event_simpleName=ProcessRollup2 event_platform=Win\n"
+                         f"| FileName=/^({'|'.join(rx(x) for x in exe)})$/i\n"
+                         "| table([@timestamp, ComputerName, UserName, FileName, ImageFileName])", fp),
+            }
+        elif clean:
+            queries = {
+                "kql": q("DeviceNetworkEvents\n| where Timestamp > ago(30d)\n"
+                         f"| where RemoteUrl has_any ({kql_list(clean[:50])})\n"
+                         "| project Timestamp, DeviceName, RemoteUrl, InitiatingProcessFileName", fp),
+                "cql": q("#event_simpleName=DnsRequest\n"
+                         f"| DomainName=/({'|'.join(re.escape(x) for x in clean[:50])})$/i\n"
+                         "| table([@timestamp, ComputerName, DomainName])", fp),
+            }
         out.append(rec(
             "LOLRMM", name, norm_os(d.get("SupportedOS")), [s(e.get("Category"))] + [s(c) for c in listify(d.get("Capabilities"))],
             s(e.get("Description")), [],
@@ -441,12 +437,13 @@ def src_loflcab():
             queries = process_queries([name], "Windows", fp)
         elif kind == "Cmdlets":
             queries = {
-                "kql": q("// PowerShell commands that use this cmdlet\nDeviceEvents\n| where Timestamp > ago(7d) and ActionType == \"PowerShellCommand\"\n"
-                         f"| where tostring(AdditionalFields.Command) =~ {json.dumps(name)}\n"
-                         "| summarize Count=count(), Devices=dcount(DeviceName) by AccountName, InitiatingProcessCommandLine", fp),
-                "cql": q("// Command lines that call this cmdlet (inline use only; script files are not covered)\n"
-                         "#event_simpleName=ProcessRollup2 event_platform=Win\n| FileName=/^(powershell|pwsh)\\.exe$/i\n"
-                         f"| CommandLine=/{rx(name)}/i\n| table([@timestamp, ComputerName, UserName, CommandLine])", fp),
+                "kql": q("DeviceProcessEvents\n| where Timestamp > ago(7d)\n"
+                         f"| where FileName in~ (\"powershell.exe\", \"pwsh.exe\") and ProcessCommandLine has {json.dumps(name)}\n"
+                         "| project Timestamp, DeviceName, AccountName, ProcessCommandLine", fp,
+                         note="Finds the cmdlet typed on the command line; cmdlets inside script files need PowerShell logging."),
+                "cql": q("#event_simpleName=ProcessRollup2 event_platform=Win\n| FileName=/^(powershell|pwsh)\\.exe$/i\n"
+                         f"| CommandLine=/{rx(name)}/i\n| table([@timestamp, ComputerName, UserName, CommandLine])", fp,
+                         note="Finds the cmdlet typed on the command line; cmdlets inside script files need PowerShell logging."),
             }
         out.append(rec("LOFLCAB", name, "Windows", [s(c.get("Function")) for c in cmds] + [kind[:-1] if kind.endswith("s") else kind],
                        s(e.get("Description")),
@@ -486,10 +483,9 @@ def src_lolcerts():
             queries = {}
             if serial:
                 hexs = serial.replace(":", "").lower()
-                queries["kql"] = q("// Files signed with this certificate serial (Defender stores serials as hex without colons)\n"
-                                   "DeviceFileCertificateInfo\n| where Timestamp > ago(30d)\n"
+                queries["kql"] = q("DeviceFileCertificateInfo\n| where Timestamp > ago(30d)\n"
                                    f"| where tolower(replace_string(CertificateSerialNumber, \":\", \"\")) == {json.dumps(hexs)}\n"
-                                   "| summarize Devices=dcount(DeviceName), Files=make_set(SHA1, 20) by Signer, Issuer",
+                                   "| project Timestamp, DeviceName, SHA1, Signer, Issuer",
                                    "A leaked certificate also signed the vendor's genuine software, so legitimate files can match. "
                                    "Check signing time against the leak date and the file's origin.")
             out.append(rec("LOLCerts", name.replace("_", " ").title(), "Windows", [kind.title(), s(row.get("status")).title()],
@@ -519,14 +515,20 @@ def src_lots_curated():
         doms = re.findall(r"[a-z0-9.-]+\.[a-z]{2,}(?:/[a-z/]+)?", e["desc"].split(". ")[0].replace("Domains:", ""))
         fp = (f"{name} is a widely used legitimate service; browser and the official app traffic will match. "
               "Focus on scripting engines, LOLBins and unsigned processes talking to it.")
-        queries = {"cql": q(fixes.get(name, e["payload"]), fp, label="generated, untested",
-                            note="Written for the original LOLHUNTER page." + (" Corrected: the original matched a domain against an IP field." if name in fixes else ""))}
         hosts = sorted({d.split("/")[0] for d in doms})
+        queries = {}
         if hosts:
-            queries["kql"] = q("// Non-browser processes reaching this service\nDeviceNetworkEvents\n| where Timestamp > ago(7d)\n"
-                               f"| where RemoteUrl has_any ({kql_list(hosts)})\n"
-                               "| where InitiatingProcessFileName !in~ (\"chrome.exe\", \"msedge.exe\", \"firefox.exe\", \"brave.exe\", \"opera.exe\")\n"
-                               "| summarize Devices=dcount(DeviceName), Urls=make_set(RemoteUrl, 20) by InitiatingProcessFileName, InitiatingProcessCommandLine", fp)
+            queries = {
+                "kql": q("DeviceNetworkEvents\n| where Timestamp > ago(7d)\n"
+                         f"| where RemoteUrl has_any ({kql_list(hosts)})\n"
+                         "| project Timestamp, DeviceName, RemoteUrl, InitiatingProcessFileName", fp),
+                "cql": q("#event_simpleName=DnsRequest\n"
+                         f"| DomainName=/({'|'.join(re.escape(h) for h in hosts)})$/i\n"
+                         "| table([@timestamp, ComputerName, DomainName])", fp,
+                         note="Starter version of the query from the original LOLHUNTER page."),
+            }
+        else:
+            queries = {"cql": q(fixes.get(name, e["payload"]), fp, note="Written for the original LOLHUNTER page.")}
         out.append(rec("LOTS (curated)", name, "Cloud / SaaS", e.get("function", []), e["desc"], [], [],
                        "https://web.archive.org/web/2026/https://lots-project.com/", "",
                        notes="Curated by LOLHUNTER from the LOTS Project (lots-project.com, now offline; archived copy linked).",
